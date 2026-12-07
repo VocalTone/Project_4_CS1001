@@ -1,8 +1,12 @@
+from __future__ import annotations
+
 import math
 import sys
+from collections.abc import Iterable
 
 import build_data
 import hw3
+from data import CountyDemographics
 
 
 FIELDS = {
@@ -31,7 +35,7 @@ def split_field(field: str) -> tuple[str, str]:
 # purpose: parse and validate one operation, preserving spaces within fields
 # input: a line from an operations file
 # output: the operation name and validated arguments, or None for a blank line
-def parse_operation(line: str):
+def parse_operation(line: str) -> tuple[str, list[str | float]] | None:
     if not line.strip():
         return None
     parts = [part.strip() for part in line.split(':')]
@@ -40,7 +44,7 @@ def parse_operation(line: str):
         raise ValueError('unknown operation: ' + name)
     if len(parts) - 1 != COUNTS[name]:
         raise ValueError('incorrect argument count for ' + name)
-    args = parts[1:]
+    args: list[str | float] = list(parts[1:])
     if name == 'filter-state' and not args[0]:
         raise ValueError('missing state abbreviation')
     if name in ('filter-gt', 'filter-lt', 'population', 'percent'):
@@ -59,7 +63,8 @@ def parse_operation(line: str):
 # purpose: apply a strict numeric filter using the Project 3 functions
 # input: counties, a validated field, threshold, and comparison direction
 # output: matching counties
-def filter_field(counties, field: str, threshold: float, greater: bool):
+def filter_field(counties: list[CountyDemographics], field: str,
+                 threshold: float, greater: bool) -> list[CountyDemographics]:
     category, key = split_field(field)
     if category == 'Education':
         function = hw3.education_greater_than if greater else hw3.education_less_than
@@ -75,7 +80,7 @@ def filter_field(counties, field: str, threshold: float, greater: bool):
 # purpose: estimate the population represented by a percentage field
 # input: counties and a validated field
 # output: estimated population
-def population_field(counties, field: str) -> float:
+def population_field(counties: list[CountyDemographics], field: str) -> float:
     category, key = split_field(field)
     if category == 'Education':
         return hw3.population_by_education(counties, key)
@@ -87,7 +92,7 @@ def population_field(counties, field: str) -> float:
 # purpose: calculate a population-weighted percentage
 # input: counties and a validated field
 # output: percentage, or an error if the total population is zero
-def percent_field(counties, field: str) -> float:
+def percent_field(counties: list[CountyDemographics], field: str) -> float:
     split_field(field)
     total = hw3.population_total(counties)
     if total == 0:
@@ -98,7 +103,8 @@ def percent_field(counties, field: str) -> float:
 # purpose: process all lines while keeping the current selection after errors
 # input: operations lines and initial county list
 # output: the final selected counties
-def process_operations(lines, counties):
+def process_operations(lines: Iterable[str], counties: list[CountyDemographics]
+                       ) -> list[CountyDemographics]:
     current = counties
     for number, line in enumerate(lines, 1):
         try:
@@ -116,16 +122,19 @@ def process_operations(lines, counties):
                 current = filter_field(current, args[0], args[1], name == 'filter-gt')
                 print(f'Filter: {args[0]} {name[7:]} {args[1]} ({len(current)} entries)')
             elif name == 'population-total':
-                print(f'Population total: {hw3.population_total(current)}')
+                print(f'2014 population: {hw3.population_total(current)}')
             elif name == 'population':
-                print(f'Population {args[0]}: {population_field(current, args[0])}')
+                print(f'2014 {args[0]} population: {population_field(current, args[0])}')
             elif name == 'percent':
-                print(f'Percent {args[0]}: {percent_field(current, args[0])}')
+                print(f'2014 {args[0]} percentage: {percent_field(current, args[0])}')
         except ValueError as error:
             print(f'Error on line {number}: {error}')
     return current
 
 
+# purpose: load the data and run the operations file supplied on the command line
+# input: no parameters; the file path is read from sys.argv
+# output: no return value; results and errors are printed
 def main() -> None:
     if len(sys.argv) != 2:
         print('Error: expected exactly one operations file argument', file=sys.stderr)

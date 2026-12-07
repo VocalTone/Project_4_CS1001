@@ -62,7 +62,7 @@ class TestOperations(unittest.TestCase):
                                              'population-total\n'], reduced_data)
         self.assertEqual(len(result), 2)
         self.assertIn('Error on line 3', output.getvalue())
-        self.assertIn('Population total: 486673', output.getvalue())
+        self.assertIn('2014 population: 486673', output.getvalue())
 
     def test_process_empty_then_continue(self):
         output = io.StringIO()
@@ -71,7 +71,16 @@ class TestOperations(unittest.TestCase):
                                              'population-total'], reduced_data)
         self.assertEqual(result, [])
         self.assertIn('undefined', output.getvalue())
-        self.assertIn('Population total: 0', output.getvalue())
+        self.assertIn('2014 population: 0', output.getvalue())
+
+    def test_population_and_percent_labels(self):
+        output = io.StringIO()
+        field = 'Income.Persons Below Poverty Level'
+        with contextlib.redirect_stdout(output):
+            hw4.process_operations([f'population:{field}', f'percent:{field}'],
+                                   reduced_data[:1])
+        self.assertIn(f'2014 {field} population:', output.getvalue())
+        self.assertIn(f'2014 {field} percentage:', output.getvalue())
 
 
 if __name__ == '__main__':
